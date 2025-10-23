@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Orçamento {{ orcamento_num }}</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 15mm;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 11pt;
+            color: #000;
+            margin: 0;
+            padding: 0;
+        }
+        
+        /* --- CORREÇÃO DO FOOTER --- */
+        .container {
+            width: 100%;
+            display: flex; /* 1. Ativa o Flexbox */
+            flex-direction: column; /* 2. Define a direção para coluna (empilhar) */
+            justify-content: space-between; /* 3. Mágica: empurra o 1º item para cima e o 2º para baixo */
+            
+            /* 4. Define a altura mínima da página */
+            /* A4 (29.7cm) - Margens (Topo 1.5cm + Fundo 1.5cm) = 26.7cm */
+            min-height: 26.7cm; 
+        }
+
+        /* --- NOVA DIV --- */
+        /* Esta div vai agrupar todo o conteúdo (header, cliente, projetos) */
+        .main-content {
+             /* Esta div pode crescer, mas o footer não */
+            flex-grow: 1;
+        }
+        /* --- FIM DAS CORREÇÕES DO FOOTER --- */
+        
+        .main-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid #000;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+        .header-logo {
+            flex-basis: 30%;
+        }
+        .header-logo img {
+            max-width: 100%;
+            height: auto;
+        }
+        .header-empresa {
+            flex-basis: 35%;
+            text-align: center;
+            font-size: 10pt;
+            line-height: 1.4;
+        }
+        .header-empresa p {
+            margin: 3px 0;
+        }
+        .header-empresa p:first-child {
+            font-weight: bold;
+            font-size: 11pt;
+        }
+        .header-orcamento {
+            flex-basis: 30%;
+            border: 2px solid #000;
+            padding: 10px;
+            background-color: #f9f9f9;
+        }
+        .header-orcamento h2 {
+            text-align: center;
+            margin: 0 0 10px 0;
+            font-size: 14pt;
+        }
+        .header-orcamento-grid {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+        }
+        .header-orcamento-grid div {
+            font-size: 10pt;
+            margin: 3px 5px;
+        }
+        
+        .cliente-info {
+            border: 2px solid #000;
+            padding: 10px;
+            margin-bottom: 25px;
+        }
+        .cliente-info-grid {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+        }
+        .cliente-info-grid div {
+            font-size: 10pt;
+            margin: 3px 0;
+        }
+        
+        .projetos {
+            margin-top: 25px;
+        }
+        .projetos h2 {
+            text-align: center;
+            font-size: 14pt;
+            font-weight: bold;
+            margin-bottom: 20px;
+            text-decoration: underline;
+        }
+        
+        .projeto-item {
+            margin-bottom: 25px;
+            page-break-inside: avoid;
+        }
+        .projeto-item h3 {
+            background-color: #d9d9d9;
+            padding: 8px;
+            text-align: center;
+            font-size: 11pt;
+            font-weight: bold;
+            margin: 0 0 0 0;
+            border: 2px solid #000;
+            border-bottom: none;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 2px solid #000;
+        }
+        th, td {
+            border: 1px solid #000;
+            padding: 8px 5px;
+            text-align: center;
+            font-size: 10pt;
+        }
+        thead th {
+            background-color: #d9d9d9;
+            font-weight: bold;
+            font-size: 9pt;
+        }
+        td {
+            font-size: 10pt;
+        }
+        
+        table th:nth-child(1), table td:nth-child(1) { width: 8%; }
+        table th:nth-child(2), table td:nth-child(2) { width: 10%; }
+        table th:nth-child(3), table td:nth-child(3) { width: 14%; }
+        table th:nth-child(4), table td:nth-child(4) { width: 14%; }
+        table th:nth-child(5), table td:nth-child(5) { width: 18%; }
+        table th:nth-child(6), table td:nth-child(6) { width: 18%; text-align: right; padding-right: 8px; }
+        table th:nth-child(7), table td:nth-child(7) { width: 18%; text-align: right; padding-right: 8px; }
+        
+        footer {
+            margin-top: 40px;
+            flex-shrink: 0; /* Garante que o rodapé não encolha */
+        }
+        .observacao {
+            font-size: 10pt;
+            margin-bottom: 20px;
+        }
+        .total-geral {
+            text-align: right;
+            font-size: 16pt;
+            font-weight: bold;
+            margin: 25px 0;
+            padding-right: 10px;
+        }
+        .footer-separador {
+            border-top: 1px solid #000;
+            margin: 80px auto 20px auto;
+            width: 40%;
+        }
+        .footer-info {
+            text-align: center;
+            font-size: 10pt;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+    
+        <div class="main-content">
+            <header class="main-header">
+                <div class="header-logo">
+                    <img src="{{ logo_path }}" alt="Logo Recife Glass">
+                </div>
+                
+                <div class="header-empresa">
+                    <p>40.396.157/0001-00 Recife Glass</p>
+                    <p>Rua São benedito 142 Pina Recife, PE.</p>
+                    <p>(81) 9 9524-0610</p>
+                    <p>Recifeglass01@gmail.com</p>
+                </div>
+                
+                <div class="header-orcamento">
+                    <h2>ORÇAMENTO</h2>
+                    <div class="header-orcamento-grid">
+                        <div><strong>Nº:</strong> {{ orcamento_num }}</div>
+                        <div><strong>DATA:</strong> {{ data_orcamento }}</div>
+                        <div><strong>VÁLIDADE:</strong> {{ validade_orcamento }}</div>
+                    </div>
+                </div>
+            </header>
+            
+            <div class="cliente-info">
+                <div class="cliente-info-grid">
+                    <div><strong>Nome:</strong> {{ cliente.nome }}</div>
+                    <div><strong>Endereço:</strong> {{ cliente.endereco }}</div>
+                    <div><strong>Contato</strong> {{ cliente.contato }}</div>
+                    <div><strong>E-mail:</strong> {{ cliente.email }}</div>
+                </div>
+            </div>
+            
+            <section class="projetos">
+                <h2>PROJETOS</h2>
+                
+                {% for projeto in projetos %}
+                <div class="projeto-item">
+                    <h3>{{ projeto.descricao | upper }} {{ projeto.tipoVidro | upper }}</h3>
+                    
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ITEM</th>
+                                <th>QTDE.</th>
+                                <th>LARGURA.</th>
+                                <th>ALTURA.</th>
+                                <th>ESPESSURA DO VIDRO</th>
+                                <th>VLR.<br>UNITARIO</th>
+                                <th>VLR total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>{{ projeto.item }}</td>
+                                <td>{{ projeto.quantidade }}</td>
+                                <td>{{ projeto.largura }}</td>
+                                <td>{{ projeto.altura }}</td>
+                                <td>{{ projeto.espessura }}</td>
+                                <td>{{ projeto.valor_unitario }}</td>
+                                <td>{{ projeto.valor_total }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                {% endfor %}
+            </section>
+        </div>
+        <footer>
+            <div class="observacao">
+                <strong>OBSERVAÇÃO:</strong> {{ observacao }}
+            </div>
+            
+            <div class="total-geral">
+                TOTAL: {{ valor_total_geral }}
+            </div>
+            
+            <div class="footer-separador"></div>
+            
+            <div class="footer-info">
+                40.396.157/0001-00 Recife Glass
+            </div>
+        </footer>
+        
+    </div>
+</body>
+</html>
