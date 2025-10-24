@@ -4,6 +4,9 @@ import os
 import sys
 from models import Cliente, ProjetoItem
 from pdf_service import GeradorPdfService
+from datetime import date
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 class AppGUI(tk.Tk):
     def __init__(self):
@@ -22,6 +25,12 @@ class AppGUI(tk.Tk):
         self.total_geral_var = tk.DoubleVar(value=0.0)
         self._criar_widgets()
 
+    def _gera_numero_orcamento(self):
+        pass
+
+    def _pegar_data_brasil(self):
+        day = datetime.now(ZoneInfo('America/Sao_Paulo')).day
+
     def _criar_widgets(self):
         main_frame = ttk.Frame(self)
         main_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
@@ -37,7 +46,7 @@ class AppGUI(tk.Tk):
         ttk.Label(frame_orcamento, text="Data Orçamento:").grid(row=0, column=2, padx=5, pady=5, sticky=tk.W)
         self.entry_orc_data = ttk.Entry(frame_orcamento, width=20)
         self.entry_orc_data.grid(row=0, column=3, padx=5, pady=5, sticky=tk.W)
-        self.entry_orc_data.insert(0, "20/10/2025")
+        self.entry_orc_data.insert(0, f"{str(date.today()).replace('-', '/')}")
 
         ttk.Label(frame_orcamento, text="Validade:").grid(row=0, column=4, padx=5, pady=5, sticky=tk.W)
         self.entry_orc_validade = ttk.Entry(frame_orcamento, width=20)
@@ -50,17 +59,17 @@ class AppGUI(tk.Tk):
         ttk.Label(frame_cliente, text="Nome:").grid(row=0, column=0, padx=5, pady=5, sticky=tk.W)
         self.entry_cliente_nome = ttk.Entry(frame_cliente, width=40)
         self.entry_cliente_nome.grid(row=0, column=1, padx=5, pady=5, sticky=tk.W)
-        self.entry_cliente_nome.insert(0, "CLAUDIA")
+        self.entry_cliente_nome.insert(0, "Nome")
 
         ttk.Label(frame_cliente, text="Endereço:").grid(row=1, column=0, padx=5, pady=5, sticky=tk.W)
         self.entry_cliente_endereco = ttk.Entry(frame_cliente, width=40)
         self.entry_cliente_endereco.grid(row=1, column=1, padx=5, pady=5, sticky=tk.W)
-        self.entry_cliente_endereco.insert(0, "(JABOATÃO)")
+        self.entry_cliente_endereco.insert(0, "(Endereço Aqui)")
 
         ttk.Label(frame_cliente, text="Contato:").grid(row=0, column=2, padx=5, pady=5, sticky=tk.W)
         self.entry_cliente_contato = ttk.Entry(frame_cliente, width=20)
         self.entry_cliente_contato.grid(row=0, column=3, padx=5, pady=5, sticky=tk.W)
-        self.entry_cliente_contato.insert(0, "81 98892-7504")
+        self.entry_cliente_contato.insert(0, "Numero aqui")
 
         ttk.Label(frame_cliente, text="E-mail:").grid(row=1, column=2, padx=5, pady=5, sticky=tk.W)
         self.entry_cliente_email = ttk.Entry(frame_cliente, width=20)
@@ -148,7 +157,7 @@ class AppGUI(tk.Tk):
         self.tabela_projetos.configure(yscroll=scrollbar.set)
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
 
-        btn_remover = ttk.Button(frame_tabela, text="🗑️ Remover Item Selecionado", command=self._remover_projeto)
+        btn_remover = ttk.Button(frame_tabela, text="Remover Item Selecionado", command=self._remover_projeto)
         btn_remover.pack(pady=5)
 
         frame_rodape = ttk.Frame(main_frame)
@@ -164,8 +173,8 @@ class AppGUI(tk.Tk):
         self.label_total.grid(row=1, column=2, padx=5, pady=10, sticky=tk.W)
         self._atualizar_label_total()
 
-        btn_gerar_pdf = ttk.Button(main_frame, text="📄 GERAR PDF", command=self._gerar_pdf)
-        btn_gerar_pdf.pack(pady=15, ipady=10, ipadx=20)
+        btn_gerar_pdf = ttk.Button(main_frame, text="GERAR PDF", command=self._gerar_pdf)
+        btn_gerar_pdf.pack(pady=10, ipady=10, ipadx=10)
 
     def _toggle_campos_acessorio(self):
         if self.is_acessorio_var.get():
