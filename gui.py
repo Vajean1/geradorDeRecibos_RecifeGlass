@@ -4,7 +4,6 @@ import os
 import sys
 from models import Cliente, ProjetoItem
 from pdf_service import GeradorPdfService
-from datetime import date
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from PIL import Image, ImageTk
@@ -58,7 +57,7 @@ class AppGUI(tk.Tk):
         year = data_brasil.year
         return f'{day}/{month}/{year}'
     
-    def _gera_numero_orcamento(self):
+    def _gera_numero_orcamento(self):        
         return f'{self.count_gerador}{self._pegar_data_brasil().replace("/", "")}'
 
     def _criar_widgets(self):
@@ -126,7 +125,7 @@ class AppGUI(tk.Tk):
         ttk.Label(inner_orc, text="Nº Orçamento:", font=('Arial', 9, 'bold')).grid(row=0, column=0, padx=5, pady=5, sticky=tk.W)
         self.entry_orc_num = ttk.Entry(inner_orc, width=20, font=('Arial', 9))
         self.entry_orc_num.grid(row=0, column=1, padx=5, pady=5, sticky=tk.W)
-        self.entry_orc_num.insert(0, "23248442025")
+        self.entry_orc_num.insert(0, f"{self._gera_numero_orcamento()}")
 
         ttk.Label(inner_orc, text="Data Orçamento:", font=('Arial', 9, 'bold')).grid(row=0, column=2, padx=5, pady=5, sticky=tk.W)
         self.entry_orc_data = ttk.Entry(inner_orc, width=20, font=('Arial', 9))
