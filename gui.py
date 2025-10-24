@@ -7,12 +7,15 @@ from pdf_service import GeradorPdfService
 from datetime import date
 from datetime import datetime
 from zoneinfo import ZoneInfo
+from PIL import Image, ImageTk
 
 class AppGUI(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Gerador de Orçamentos - Recife Glass v1.0")
-        self.geometry("1000x800")
+        self.geometry("1050x850")
+        self.configure(bg='#f0f0f0')
+        self.count_gerador = 0
 
         try:
             self.pdf_service = GeradorPdfService()
@@ -23,113 +26,217 @@ class AppGUI(tk.Tk):
 
         self.projetos_adicionados = []
         self.total_geral_var = tk.DoubleVar(value=0.0)
+
+        # Criar canvas com scrollbar
+        self.canvas = tk.Canvas(self, bg='#f0f0f0', highlightthickness=0)
+        self.scrollbar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        self.scrollable_frame = ttk.Frame(self.canvas)
+
+        self.scrollable_frame.bind(
+            "<Configure>",
+            lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+        )
+
+        self.canvas.create_window((0, 0), window=self.scrollable_frame, anchor="nw")
+        self.canvas.configure(yscrollcommand=self.scrollbar.set)
+
+        self.canvas.pack(side="left", fill="both", expand=True, padx=5, pady=5)
+        self.scrollbar.pack(side="right", fill="y")
+
+        # Bind do scroll do mouse
+        self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+
         self._criar_widgets()
 
-    def _gera_numero_orcamento(self):
-        pass
+    def _on_mousewheel(self, event):
+        self.canvas.yview_scroll(int(-1*(event.delta/120)), "units")
 
     def _pegar_data_brasil(self):
-        day = datetime.now(ZoneInfo('America/Sao_Paulo')).day
+        data_brasil = datetime.now(ZoneInfo('America/Sao_Paulo'))
+        day = data_brasil.day
+        month = data_brasil.month
+        year = data_brasil.year
+        return f'{day}/{month}/{year}'
+    
+    def _gera_numero_orcamento(self):
+        return f'{self.count_gerador}{self._pegar_data_brasil().replace("/", "")}'
 
     def _criar_widgets(self):
-        main_frame = ttk.Frame(self)
-        main_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
+        main_frame = ttk.Frame(self.scrollable_frame)
+        main_frame.pack(fill=tk.BOTH, expand=True, padx=15, pady=15)
 
-        frame_orcamento = ttk.LabelFrame(main_frame, text="Dados Gerais do Orçamento")
-        frame_orcamento.pack(fill=tk.X, expand=True, pady=5)
+        # ===== CABEÇALHO COM LOGO =====
+        header_frame = tk.Frame(main_frame, bg='#4169E1', relief=tk.RAISED, bd=2)
+        header_frame.pack(fill=tk.X, pady=(0, 15))
 
-        ttk.Label(frame_orcamento, text="Nº Orçamento:").grid(row=0, column=0, padx=5, pady=5, sticky=tk.W)
-        self.entry_orc_num = ttk.Entry(frame_orcamento, width=20)
+        # Carregar e exibir logo
+        try:
+            logo_path = os.path.join(os.path.dirname(__file__), "logo.jpg")
+            if not os.path.exists(logo_path):
+                # Tentar na pasta templates
+                logo_path = os.path.join(os.path.dirname(__file__), "templates", "logo.jpg")
+
+            if os.path.exists(logo_path):
+                logo_img = Image.open(logo_path)
+                # Redimensionar logo mantendo proporção
+                logo_img.thumbnail((200, 80), Image.Resampling.LANCZOS)
+                self.logo_photo = ImageTk.PhotoImage(logo_img)
+                logo_label = tk.Label(header_frame, image=self.logo_photo, bg='#4169E1')
+                logo_label.pack(side=tk.LEFT, padx=20, pady=10)
+        except Exception as e:
+            print(f"Aviso: Não foi possível carregar a logo: {e}")
+
+        # Título ao lado da logo
+        title_label = tk.Label(
+            header_frame, 
+            text="GERADOR DE ORÇAMENTOS\nRECIFE GLASS", 
+            font=("Arial", 18, "bold"),
+            bg='#4169E1',
+            fg='white',
+            justify=tk.CENTER
+        )
+        title_label.pack(side=tk.LEFT, padx=20, pady=10, expand=True)
+
+        # Subtítulo
+        subtitle_label = tk.Label(
+            header_frame,
+            text="Elegância e Estilo na Sua Obra",
+            font=("Arial", 10, "italic"),
+            bg='#4169E1',
+            fg='white'
+        )
+        subtitle_label.pack(side=tk.RIGHT, padx=20, pady=10)
+
+        # ===== ESTILO CUSTOMIZADO =====
+        style = ttk.Style()
+        style.theme_use('clam')
+
+        # Configurar cores dos LabelFrames
+        style.configure('Custom.TLabelframe', background='white', borderwidth=2, relief=tk.RAISED)
+        style.configure('Custom.TLabelframe.Label', font=('Arial', 11, 'bold'), foreground='#4169E1')
+
+        # ===== FRAME DADOS DO ORÇAMENTO =====
+        frame_orcamento = ttk.LabelFrame(main_frame, text="📋 Dados Gerais do Orçamento", style='Custom.TLabelframe')
+        frame_orcamento.pack(fill=tk.X, pady=8)
+
+        # Adicionar padding interno
+        inner_orc = ttk.Frame(frame_orcamento)
+        inner_orc.pack(fill=tk.X, padx=10, pady=10)
+
+        ttk.Label(inner_orc, text="Nº Orçamento:", font=('Arial', 9, 'bold')).grid(row=0, column=0, padx=5, pady=5, sticky=tk.W)
+        self.entry_orc_num = ttk.Entry(inner_orc, width=20, font=('Arial', 9))
         self.entry_orc_num.grid(row=0, column=1, padx=5, pady=5, sticky=tk.W)
         self.entry_orc_num.insert(0, "23248442025")
 
-        ttk.Label(frame_orcamento, text="Data Orçamento:").grid(row=0, column=2, padx=5, pady=5, sticky=tk.W)
-        self.entry_orc_data = ttk.Entry(frame_orcamento, width=20)
+        ttk.Label(inner_orc, text="Data Orçamento:", font=('Arial', 9, 'bold')).grid(row=0, column=2, padx=5, pady=5, sticky=tk.W)
+        self.entry_orc_data = ttk.Entry(inner_orc, width=20, font=('Arial', 9))
         self.entry_orc_data.grid(row=0, column=3, padx=5, pady=5, sticky=tk.W)
-        self.entry_orc_data.insert(0, f"{str(date.today()).replace('-', '/')}")
+        self.entry_orc_data.insert(0, f"{self._pegar_data_brasil()}")
 
-        ttk.Label(frame_orcamento, text="Validade:").grid(row=0, column=4, padx=5, pady=5, sticky=tk.W)
-        self.entry_orc_validade = ttk.Entry(frame_orcamento, width=20)
+        ttk.Label(inner_orc, text="Validade:", font=('Arial', 9, 'bold')).grid(row=0, column=4, padx=5, pady=5, sticky=tk.W)
+        self.entry_orc_validade = ttk.Entry(inner_orc, width=20, font=('Arial', 9))
         self.entry_orc_validade.grid(row=0, column=5, padx=5, pady=5, sticky=tk.W)
         self.entry_orc_validade.insert(0, "10 DIAS")
 
-        frame_cliente = ttk.LabelFrame(main_frame, text="Dados do Cliente")
-        frame_cliente.pack(fill=tk.X, expand=True, pady=5)
+        # ===== FRAME DADOS DO CLIENTE =====
+        frame_cliente = ttk.LabelFrame(main_frame, text="👤 Dados do Cliente", style='Custom.TLabelframe')
+        frame_cliente.pack(fill=tk.X, pady=8)
 
-        ttk.Label(frame_cliente, text="Nome:").grid(row=0, column=0, padx=5, pady=5, sticky=tk.W)
-        self.entry_cliente_nome = ttk.Entry(frame_cliente, width=40)
+        inner_cliente = ttk.Frame(frame_cliente)
+        inner_cliente.pack(fill=tk.X, padx=10, pady=10)
+
+        ttk.Label(inner_cliente, text="Nome:", font=('Arial', 9, 'bold')).grid(row=0, column=0, padx=5, pady=5, sticky=tk.W)
+        self.entry_cliente_nome = ttk.Entry(inner_cliente, width=40, font=('Arial', 9))
         self.entry_cliente_nome.grid(row=0, column=1, padx=5, pady=5, sticky=tk.W)
         self.entry_cliente_nome.insert(0, "Nome")
 
-        ttk.Label(frame_cliente, text="Endereço:").grid(row=1, column=0, padx=5, pady=5, sticky=tk.W)
-        self.entry_cliente_endereco = ttk.Entry(frame_cliente, width=40)
+        ttk.Label(inner_cliente, text="Endereço:", font=('Arial', 9, 'bold')).grid(row=1, column=0, padx=5, pady=5, sticky=tk.W)
+        self.entry_cliente_endereco = ttk.Entry(inner_cliente, width=40, font=('Arial', 9))
         self.entry_cliente_endereco.grid(row=1, column=1, padx=5, pady=5, sticky=tk.W)
         self.entry_cliente_endereco.insert(0, "(Endereço Aqui)")
 
-        ttk.Label(frame_cliente, text="Contato:").grid(row=0, column=2, padx=5, pady=5, sticky=tk.W)
-        self.entry_cliente_contato = ttk.Entry(frame_cliente, width=20)
+        ttk.Label(inner_cliente, text="Contato:", font=('Arial', 9, 'bold')).grid(row=0, column=2, padx=5, pady=5, sticky=tk.W)
+        self.entry_cliente_contato = ttk.Entry(inner_cliente, width=20, font=('Arial', 9))
         self.entry_cliente_contato.grid(row=0, column=3, padx=5, pady=5, sticky=tk.W)
         self.entry_cliente_contato.insert(0, "Numero aqui")
 
-        ttk.Label(frame_cliente, text="E-mail:").grid(row=1, column=2, padx=5, pady=5, sticky=tk.W)
-        self.entry_cliente_email = ttk.Entry(frame_cliente, width=20)
+        ttk.Label(inner_cliente, text="E-mail:", font=('Arial', 9, 'bold')).grid(row=1, column=2, padx=5, pady=5, sticky=tk.W)
+        self.entry_cliente_email = ttk.Entry(inner_cliente, width=20, font=('Arial', 9))
         self.entry_cliente_email.grid(row=1, column=3, padx=5, pady=5, sticky=tk.W)
 
-        frame_projeto = ttk.LabelFrame(main_frame, text="Adicionar Item ao Projeto")
-        frame_projeto.pack(fill=tk.X, expand=True, pady=10)
+        # ===== FRAME ADICIONAR PROJETO =====
+        frame_projeto = ttk.LabelFrame(main_frame, text="➕ Adicionar Item ao Projeto", style='Custom.TLabelframe')
+        frame_projeto.pack(fill=tk.X, pady=8)
 
-        ttk.Label(frame_projeto, text="Item Nº:").grid(row=0, column=0, padx=5, pady=5, sticky=tk.W)
-        self.entry_proj_item = ttk.Entry(frame_projeto, width=8)
+        inner_proj = ttk.Frame(frame_projeto)
+        inner_proj.pack(fill=tk.X, padx=10, pady=10)
+
+        ttk.Label(inner_proj, text="Item Nº:", font=('Arial', 9, 'bold')).grid(row=0, column=0, padx=5, pady=5, sticky=tk.W)
+        self.entry_proj_item = ttk.Entry(inner_proj, width=8, font=('Arial', 9))
         self.entry_proj_item.grid(row=0, column=1, padx=5, pady=5)
 
-        ttk.Label(frame_projeto, text="Descrição:").grid(row=0, column=2, padx=5, pady=5, sticky=tk.W)
-        self.entry_proj_desc = ttk.Entry(frame_projeto, width=30)
+        ttk.Label(inner_proj, text="Descrição:", font=('Arial', 9, 'bold')).grid(row=0, column=2, padx=5, pady=5, sticky=tk.W)
+        self.entry_proj_desc = ttk.Entry(inner_proj, width=30, font=('Arial', 9))
         self.entry_proj_desc.grid(row=0, column=3, padx=5, pady=5, columnspan=2)
 
         self.is_acessorio_var = tk.BooleanVar(value=False)
-        self.check_acessorio = ttk.Checkbutton(frame_projeto, text="✓ É Acessório", 
-                                               variable=self.is_acessorio_var,
-                                               command=self._toggle_campos_acessorio)
+        self.check_acessorio = ttk.Checkbutton(inner_proj, text="✓ É Acessório",
+                                                variable=self.is_acessorio_var,
+                                                command=self._toggle_campos_acessorio)
         self.check_acessorio.grid(row=0, column=5, padx=10, pady=5, sticky=tk.W)
 
-        self.label_tipo = ttk.Label(frame_projeto, text="Tipo Vidro:")
+        self.label_tipo = ttk.Label(inner_proj, text="Tipo Vidro:", font=('Arial', 9, 'bold'))
         self.label_tipo.grid(row=1, column=0, padx=5, pady=5, sticky=tk.W)
-        self.entry_proj_tipo = ttk.Entry(frame_projeto, width=30)
+        self.entry_proj_tipo = ttk.Entry(inner_proj, width=30, font=('Arial', 9))
         self.entry_proj_tipo.grid(row=1, column=1, padx=5, pady=5, columnspan=3, sticky=tk.W)
         self.entry_proj_tipo.insert(0, "(VIDRO INCOLOR)")
 
-        ttk.Label(frame_projeto, text="Qtd:").grid(row=2, column=0, padx=5, pady=5, sticky=tk.W)
-        self.entry_proj_qtd = ttk.Entry(frame_projeto, width=8)
+        ttk.Label(inner_proj, text="Qtd:", font=('Arial', 9, 'bold')).grid(row=2, column=0, padx=5, pady=5, sticky=tk.W)
+        self.entry_proj_qtd = ttk.Entry(inner_proj, width=8, font=('Arial', 9))
         self.entry_proj_qtd.grid(row=2, column=1, padx=5, pady=5)
 
-        self.label_larg = ttk.Label(frame_projeto, text="Largura:")
+        self.label_larg = ttk.Label(inner_proj, text="Largura:", font=('Arial', 9, 'bold'))
         self.label_larg.grid(row=2, column=2, padx=5, pady=5, sticky=tk.W)
-        self.entry_proj_larg = ttk.Entry(frame_projeto, width=10)
+        self.entry_proj_larg = ttk.Entry(inner_proj, width=10, font=('Arial', 9))
         self.entry_proj_larg.grid(row=2, column=3, padx=5, pady=5, sticky=tk.W)
 
-        self.label_alt = ttk.Label(frame_projeto, text="Altura:")
+        self.label_alt = ttk.Label(inner_proj, text="Altura:", font=('Arial', 9, 'bold'))
         self.label_alt.grid(row=2, column=4, padx=5, pady=5, sticky=tk.W)
-        self.entry_proj_alt = ttk.Entry(frame_projeto, width=10)
+        self.entry_proj_alt = ttk.Entry(inner_proj, width=10, font=('Arial', 9))
         self.entry_proj_alt.grid(row=2, column=5, padx=5, pady=5, sticky=tk.W)
 
-        self.label_esp = ttk.Label(frame_projeto, text="Espessura:")
+        self.label_esp = ttk.Label(inner_proj, text="Espessura:", font=('Arial', 9, 'bold'))
         self.label_esp.grid(row=3, column=0, padx=5, pady=5, sticky=tk.W)
-        self.entry_proj_esp = ttk.Entry(frame_projeto, width=10)
+        self.entry_proj_esp = ttk.Entry(inner_proj, width=10, font=('Arial', 9))
         self.entry_proj_esp.grid(row=3, column=1, padx=5, pady=5)
         self.entry_proj_esp.insert(0, "8MM")
 
-        ttk.Label(frame_projeto, text="Vlr. Unitário:").grid(row=3, column=2, padx=5, pady=5, sticky=tk.W)
-        self.entry_proj_vlr = ttk.Entry(frame_projeto, width=15)
+        ttk.Label(inner_proj, text="Vlr. Unitário:", font=('Arial', 9, 'bold')).grid(row=3, column=2, padx=5, pady=5, sticky=tk.W)
+        self.entry_proj_vlr = ttk.Entry(inner_proj, width=15, font=('Arial', 9))
         self.entry_proj_vlr.grid(row=3, column=3, padx=5, pady=5, sticky=tk.W)
 
-        btn_adicionar = ttk.Button(frame_projeto, text="➕ Adicionar Projeto", command=self._adicionar_projeto)
+        btn_adicionar = tk.Button(
+            inner_proj, 
+            text="➕ Adicionar Projeto", 
+            command=self._adicionar_projeto,
+            bg='#4CAF50',
+            fg='white',
+            font=('Arial', 10, 'bold'),
+            relief=tk.RAISED,
+            cursor='hand2',
+            padx=10,
+            pady=5
+        )
         btn_adicionar.grid(row=3, column=5, padx=10, pady=10, sticky=tk.E)
 
-        frame_tabela = ttk.Frame(main_frame)
-        frame_tabela.pack(fill=tk.BOTH, expand=True, pady=5)
+        frame_tabela = ttk.LabelFrame(main_frame, text="📊 Itens Adicionados", style='Custom.TLabelframe')
+        frame_tabela.pack(fill=tk.BOTH, expand=True, pady=8)
+
+        inner_tabela = ttk.Frame(frame_tabela)
+        inner_tabela.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
 
         cols = ("item", "desc", "tipo", "qtd", "largura", "altura", "esp", "vlr_unit", "vlr_total")
-        self.tabela_projetos = ttk.Treeview(frame_tabela, columns=cols, show="headings", height=8)
+        self.tabela_projetos = ttk.Treeview(inner_tabela, columns=cols, show="headings", height=8)
 
         self.tabela_projetos.heading("item", text="Item")
         self.tabela_projetos.heading("desc", text="Descrição")
@@ -153,28 +260,61 @@ class AppGUI(tk.Tk):
 
         self.tabela_projetos.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
-        scrollbar = ttk.Scrollbar(frame_tabela, orient=tk.VERTICAL, command=self.tabela_projetos.yview)
-        self.tabela_projetos.configure(yscroll=scrollbar.set)
-        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        scrollbar_tabela = ttk.Scrollbar(inner_tabela, orient=tk.VERTICAL, command=self.tabela_projetos.yview)
+        self.tabela_projetos.configure(yscroll=scrollbar_tabela.set)
+        scrollbar_tabela.pack(side=tk.RIGHT, fill=tk.Y)
 
-        btn_remover = ttk.Button(frame_tabela, text="Remover Item Selecionado", command=self._remover_projeto)
-        btn_remover.pack(pady=5)
+        # Botão remover com estilo
+        btn_remover = tk.Button(
+            frame_tabela, 
+            text="🗑️ Remover Item Selecionado", 
+            command=self._remover_projeto,
+            bg='#f44336',
+            fg='white',
+            font=('Arial', 9, 'bold'),
+            relief=tk.RAISED,
+            cursor='hand2',
+            padx=10,
+            pady=5
+        )
+        btn_remover.pack(pady=10)
 
-        frame_rodape = ttk.Frame(main_frame)
-        frame_rodape.pack(fill=tk.X, expand=True, pady=10)
+        # ===== FRAME RODAPÉ =====
+        frame_rodape = ttk.LabelFrame(main_frame, text="📝 Informações Finais", style='Custom.TLabelframe')
+        frame_rodape.pack(fill=tk.X, pady=8)
 
-        ttk.Label(frame_rodape, text="Observação:").grid(row=0, column=0, padx=5, pady=5, sticky=tk.W)
-        self.entry_obs = ttk.Entry(frame_rodape, width=80)
+        inner_rodape = ttk.Frame(frame_rodape)
+        inner_rodape.pack(fill=tk.X, padx=10, pady=10)
+
+        ttk.Label(inner_rodape, text="Observação:", font=('Arial', 9, 'bold')).grid(row=0, column=0, padx=5, pady=5, sticky=tk.W)
+        self.entry_obs = ttk.Entry(inner_rodape, width=80, font=('Arial', 9))
         self.entry_obs.grid(row=0, column=1, columnspan=2, padx=5, pady=5, sticky=tk.W)
         self.entry_obs.insert(0, "Prazo para Conclusão de Obra á combinar.")
 
-        ttk.Label(frame_rodape, text="TOTAL GERAL:", font=("Arial", 14, "bold")).grid(row=1, column=1, padx=5, pady=10, sticky=tk.E)
-        self.label_total = ttk.Label(frame_rodape, text="R$ 0,00", font=("Arial", 14, "bold"), foreground="green")
-        self.label_total.grid(row=1, column=2, padx=5, pady=10, sticky=tk.W)
+        # Total com destaque
+        total_frame = tk.Frame(inner_rodape, bg='#4169E1', relief=tk.RAISED, bd=2)
+        total_frame.grid(row=1, column=0, columnspan=3, pady=15, sticky=tk.EW)
+
+        ttk.Label(total_frame, text="TOTAL GERAL:", font=("Arial", 16, "bold"), background='#4169E1', foreground='white').pack(side=tk.LEFT, padx=20, pady=10)
+        self.label_total = tk.Label(total_frame, text="R$ 0,00", font=("Arial", 18, "bold"), background='#4169E1', foreground='#FFD700')
+        self.label_total.pack(side=tk.LEFT, padx=20, pady=10)
+
         self._atualizar_label_total()
 
-        btn_gerar_pdf = ttk.Button(main_frame, text="GERAR PDF", command=self._gerar_pdf)
-        btn_gerar_pdf.pack(pady=10, ipady=10, ipadx=10)
+        # Botão GERAR PDF com destaque
+        btn_gerar_pdf = tk.Button(
+            main_frame, 
+            text="📄 GERAR PDF", 
+            command=self._gerar_pdf,
+            bg='#FF6B35',
+            fg='white',
+            font=('Arial', 14, 'bold'),
+            relief=tk.RAISED,
+            cursor='hand2',
+            padx=30,
+            pady=15
+        )
+        btn_gerar_pdf.pack(pady=15)
 
     def _toggle_campos_acessorio(self):
         if self.is_acessorio_var.get():
@@ -249,6 +389,7 @@ class AppGUI(tk.Tk):
             self.total_geral_var.set(novo_total_geral)
             self._atualizar_label_total()
 
+            # Limpar campos
             self.entry_proj_item.delete(0, tk.END)
             self.entry_proj_desc.delete(0, tk.END)
             self.entry_proj_qtd.delete(0, tk.END)
@@ -257,7 +398,6 @@ class AppGUI(tk.Tk):
             self.entry_proj_vlr.delete(0, tk.END)
             self.is_acessorio_var.set(False)
             self._toggle_campos_acessorio()
-
             self.entry_proj_item.focus()
 
         except ValueError:
@@ -273,11 +413,9 @@ class AppGUI(tk.Tk):
 
         index = self.tabela_projetos.index(selecionado[0])
         projeto_removido = self.projetos_adicionados.pop(index)
-
         novo_total = self.total_geral_var.get() - projeto_removido.valor_total
         self.total_geral_var.set(novo_total)
         self._atualizar_label_total()
-
         self.tabela_projetos.delete(selecionado)
 
     def _gerar_pdf(self):
@@ -321,6 +459,7 @@ class AppGUI(tk.Tk):
             if sucesso:
                 if messagebox.askyesno("Sucesso", f"PDF gerado com sucesso em:\n{mensagem}\n\nDeseja abrir o ficheiro?"):
                     self._abrir_ficheiro(mensagem)
+                self.count_gerador += 1
             else:
                 messagebox.showerror("Erro na Geração do PDF", f"Ocorreu um erro:\n{mensagem}")
 
@@ -337,7 +476,3 @@ class AppGUI(tk.Tk):
                 os.system(f'xdg-open "{filepath}"')
         except Exception as e:
             messagebox.showwarning("Abrir Ficheiro", f"Não foi possível abrir o ficheiro automaticamente.\nErro: {e}")
-
-if __name__ == "__main__":
-    app = AppGUI()
-    app.mainloop()
