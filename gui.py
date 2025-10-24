@@ -204,16 +204,34 @@ class AppGUI(tk.Tk):
         self.entry_proj_alt = ttk.Entry(inner_proj, width=10, font=('Arial', 9))
         self.entry_proj_alt.grid(row=2, column=5, padx=5, pady=5, sticky=tk.W)
 
+        # Campo m² (calculado automaticamente)
+        self.label_m2 = ttk.Label(inner_proj, text="m²:", font=('Arial', 9, 'bold'))
+        self.label_m2.grid(row=2, column=6, padx=5, pady=5, sticky=tk.W)
+        self.entry_proj_m2 = ttk.Entry(inner_proj, width=10, font=('Arial', 9), state='readonly')
+        self.entry_proj_m2.grid(row=2, column=7, padx=5, pady=5, sticky=tk.W)
+
+        # Vincular cálculo de m² aos campos largura e altura
+        self.entry_proj_larg.bind('<KeyRelease>', self._calcular_m2)
+        self.entry_proj_alt.bind('<KeyRelease>', self._calcular_m2)
+
+
         self.label_esp = ttk.Label(inner_proj, text="Espessura:", font=('Arial', 9, 'bold'))
         self.label_esp.grid(row=3, column=0, padx=5, pady=5, sticky=tk.W)
         self.entry_proj_esp = ttk.Entry(inner_proj, width=10, font=('Arial', 9))
         self.entry_proj_esp.grid(row=3, column=1, padx=5, pady=5)
         self.entry_proj_esp.insert(0, "8MM")
 
+
+        ttk.Label(inner_proj, text="Valor por m²:", font=('Arial', 9, 'bold')).grid(row=3, column=0, padx=5, pady=5, sticky=tk.W)
+        self.entry_proj_vlr_m2 = ttk.Entry(inner_proj, width=15, font=('Arial', 9))
+        self.entry_proj_vlr_m2.grid(row=3, column=1, padx=5, pady=5, sticky=tk.W)
+        self.entry_proj_vlr_m2.bind('<KeyRelease>', self._calcular_vlr_unitario_from_m2)
+
         ttk.Label(inner_proj, text="Vlr. Unitário:", font=('Arial', 9, 'bold')).grid(row=3, column=2, padx=5, pady=5, sticky=tk.W)
         self.entry_proj_vlr = ttk.Entry(inner_proj, width=15, font=('Arial', 9))
         self.entry_proj_vlr.grid(row=3, column=3, padx=5, pady=5, sticky=tk.W)
-
+        self.entry_proj_vlr.grid(row=3, column=3, padx=5, pady=5, sticky=tk.W)
+        self.entry_proj_vlr.bind('<KeyRelease>', self._calcular_vlr_m2_from_unitario)
         btn_adicionar = tk.Button(
             inner_proj, 
             text="➕ Adicionar Projeto", 
@@ -321,23 +339,99 @@ class AppGUI(tk.Tk):
             self.entry_proj_larg.config(state='disabled')
             self.entry_proj_alt.config(state='disabled')
             self.entry_proj_esp.config(state='disabled')
+            self.entry_proj_m2.config(state='disabled')
+            self.entry_proj_vlr_m2.config(state='disabled')
             self.label_tipo.config(foreground='gray')
             self.label_larg.config(foreground='gray')
             self.label_alt.config(foreground='gray')
             self.label_esp.config(foreground='gray')
+            self.label_m2.config(foreground='gray')
         else:
             self.entry_proj_tipo.config(state='normal')
             self.entry_proj_larg.config(state='normal')
             self.entry_proj_alt.config(state='normal')
             self.entry_proj_esp.config(state='normal')
+            self.entry_proj_m2.config(state='readonly')
+            self.entry_proj_vlr_m2.config(state='normal')
             self.label_tipo.config(foreground='black')
             self.label_larg.config(foreground='black')
             self.label_alt.config(foreground='black')
             self.label_esp.config(foreground='black')
+            self.label_m2.config(foreground='black')
 
     def _atualizar_label_total(self):
         valor = self.total_geral_var.get()
         self.label_total.config(text=f'R$ {valor:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.'))
+
+
+    def _calcular_m2(self, event=None):
+        """Calcula m² automaticamente quando largura ou altura mudam"""
+        try:
+            if self.is_acessorio_var.get():
+                return
+
+            largura_str = self.entry_proj_larg.get().strip()
+            altura_str = self.entry_proj_alt.get().strip()
+
+            if largura_str and altura_str:
+                largura = float(largura_str)
+                altura = float(altura_str)
+                area = largura * altura
+
+                # Atualizar campo m² (precisa temporariamente desabilitar readonly)
+                self.entry_proj_m2.config(state='normal')
+                self.entry_proj_m2.delete(0, tk.END)
+                self.entry_proj_m2.insert(0, f"{area:.4f}")
+                self.entry_proj_m2.config(state='readonly')
+
+                # Se já existe valor por m², calcular valor unitário
+                vlr_m2_str = self.entry_proj_vlr_m2.get().strip()
+                if vlr_m2_str and area > 0:
+                    vlr_m2 = float(vlr_m2_str)
+                    vlr_unit = area * vlr_m2
+                    self.entry_proj_vlr.delete(0, tk.END)
+                    self.entry_proj_vlr.insert(0, f"{vlr_unit:.2f}")
+        except ValueError:
+            pass
+
+    def _calcular_vlr_unitario_from_m2(self, event=None):
+        """Calcula valor unitário quando valor por m² é alterado"""
+        try:
+            if self.is_acessorio_var.get():
+                return
+
+            m2_str = self.entry_proj_m2.get().strip()
+            vlr_m2_str = self.entry_proj_vlr_m2.get().strip()
+
+            if m2_str and vlr_m2_str:
+                area = float(m2_str)
+                vlr_m2 = float(vlr_m2_str)
+                vlr_unit = area * vlr_m2
+
+                self.entry_proj_vlr.delete(0, tk.END)
+                self.entry_proj_vlr.insert(0, f"{vlr_unit:.2f}")
+        except ValueError:
+            pass
+
+    def _calcular_vlr_m2_from_unitario(self, event=None):
+        """Calcula valor por m² quando valor unitário é alterado manualmente"""
+        try:
+            if self.is_acessorio_var.get():
+                return
+
+            m2_str = self.entry_proj_m2.get().strip()
+            vlr_unit_str = self.entry_proj_vlr.get().strip()
+
+            if m2_str and vlr_unit_str:
+                area = float(m2_str)
+                vlr_unit = float(vlr_unit_str)
+
+                if area > 0:
+                    vlr_m2 = vlr_unit / area
+                    self.entry_proj_vlr_m2.delete(0, tk.END)
+                    self.entry_proj_vlr_m2.insert(0, f"{vlr_m2:.2f}")
+        except ValueError:
+            pass
 
     def _adicionar_projeto(self):
         try:
@@ -357,17 +451,26 @@ class AppGUI(tk.Tk):
                 larg = 0.0
                 alt = 0.0
                 esp = ""
+                area = 0.0
+                vlr_m2 = 0.0
             else:
                 tipo = self.entry_proj_tipo.get().strip()
                 larg = float(self.entry_proj_larg.get() or 0)
                 alt = float(self.entry_proj_alt.get() or 0)
                 esp = self.entry_proj_esp.get().strip()
 
+                # Pegar área e valor por m²
+                area_str = self.entry_proj_m2.get().strip()
+                area = float(area_str) if area_str else (larg * alt)
+
+                vlr_m2_str = self.entry_proj_vlr_m2.get().strip()
+                vlr_m2 = float(vlr_m2_str) if vlr_m2_str else 0.0
+
             novo_projeto = ProjetoItem(
                 item=item, descricao=desc, tipo_vidro=tipo,
                 quantidade=qtd, largura=larg, altura=alt,
                 espessura=esp, valor_unitario=vlr_unit,
-                is_acessorio=is_acessorio
+                is_acessorio=is_acessorio, area=area, valor_por_m2=vlr_m2
             )
 
             self.projetos_adicionados.append(novo_projeto)
@@ -395,6 +498,13 @@ class AppGUI(tk.Tk):
             self.entry_proj_larg.delete(0, tk.END)
             self.entry_proj_alt.delete(0, tk.END)
             self.entry_proj_vlr.delete(0, tk.END)
+            self.entry_proj_vlr_m2.delete(0, tk.END)
+
+            # Limpar campo m²
+            self.entry_proj_m2.config(state='normal')
+            self.entry_proj_m2.delete(0, tk.END)
+            self.entry_proj_m2.config(state='readonly')
+
             self.is_acessorio_var.set(False)
             self._toggle_campos_acessorio()
             self.entry_proj_item.focus()
