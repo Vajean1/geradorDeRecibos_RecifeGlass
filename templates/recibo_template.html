@@ -2,7 +2,7 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <title>Orçamento {{ orcamento_num }}</title>
+    <title>{{ tipo_documento }} {{ orcamento_num }}</title>
     <style>
         @page {
             size: A4;
@@ -211,7 +211,7 @@
             </div>
 
             <div class="header-orcamento">
-                <h2>ORÇAMENTO</h2>
+                <h2>{{ tipo_documento }}</h2>
                 <div class="header-orcamento-grid">
                     <div><strong>Nº:</strong> {{ orcamento_num }}</div>
                     <div><strong>DATA:</strong> {{ data_orcamento }}</div>
