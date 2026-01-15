@@ -3,6 +3,7 @@ from tkinter import ttk, messagebox, filedialog
 import os
 import sys
 import json
+import threading
 from pathlib import Path
 from models import Cliente, ProjetoItem
 from pdf_service import GeradorPdfService
@@ -13,7 +14,7 @@ from PIL import Image, ImageTk
 class AppGUI(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Gerador de Orçamentos - Recife Glass v1.0")
+        self.title("Gerador de Orçamentos - Recife Glass")
         self.geometry("1150x900")
 
         self.bg_main = '#F3F4F6'
@@ -47,7 +48,8 @@ class AppGUI(tk.Tk):
             lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all"))
         )
 
-        self.canvas.create_window((0, 0), window=self.scrollable_frame, anchor="nw")
+        self.canvas_window = self.canvas.create_window((0, 0), window=self.scrollable_frame, anchor="nw")
+        self.canvas.bind('<Configure>', self._on_canvas_configure)
         self.canvas.configure(yscrollcommand=self.scrollbar.set)
 
         self.canvas.pack(side="left", fill="both", expand=True)
@@ -56,6 +58,9 @@ class AppGUI(tk.Tk):
         self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
 
         self._criar_widgets()
+
+    def _on_canvas_configure(self, event):
+        self.canvas.itemconfig(self.canvas_window, width=event.width)
 
     def _on_mousewheel(self, event):
         self.canvas.yview_scroll(int(-1*(event.delta/120)), "units")
@@ -204,10 +209,6 @@ class AppGUI(tk.Tk):
                 messagebox.showwarning("Campos em Falta", "Item, Descrição, Qtd e Vlr. Unitário são obrigatórios.")
                 return
 
-            if not is_acessorio and not self.entry_proj_esp.get().strip():
-                messagebox.showwarning("Campos em Falta", "A Espessura do vidro é obrigatória.")
-                return
-
             qtd = int(self.entry_proj_qtd.get())
             vlr_unit = self._parse_float(self.entry_proj_vlr.get())
 
@@ -319,25 +320,37 @@ class AppGUI(tk.Tk):
                 messagebox.showinfo("Cancelado", "Geração de PDF cancelada.")
                 return
 
-            sucesso, mensagem = self.pdf_service.gerar_pdf(
-                cliente=cliente,
-                lista_projetos=self.projetos_adicionados,
-                dados_orcamento=dados_orcamento,
-                output_path=filepath
-            )
+            self.config(cursor="watch")
+            self.btn_gerar_pdf.config(state="disabled", text="GERANDO PDF...")
+            self.update()
 
-            if sucesso:
-                if messagebox.askyesno("Sucesso", f"PDF gerado com sucesso em:\n{mensagem}\n\nDeseja abrir o ficheiro?"):
-                    self._abrir_ficheiro(mensagem)
-                self.count_gerador += 1
-                self._salvar_contador()
-                self.entry_orc_num.delete(0, tk.END)
-                self.entry_orc_num.insert(0, self._gera_numero_orcamento())
-            else:
-                messagebox.showerror("Erro na Geração do PDF", f"Ocorreu um erro:\n{mensagem}")
+            def processar_pdf():
+                sucesso, mensagem = self.pdf_service.gerar_pdf(
+                    cliente=cliente,
+                    lista_projetos=self.projetos_adicionados,
+                    dados_orcamento=dados_orcamento,
+                    output_path=filepath
+                )
+                self.after(0, lambda: self._finalizar_geracao_pdf(sucesso, mensagem))
+
+            threading.Thread(target=processar_pdf, daemon=True).start()
 
         except Exception as e:
             messagebox.showerror("Erro Fatal", f"Ocorreu um erro inesperado na aplicação:\n{e}")
+
+    def _finalizar_geracao_pdf(self, sucesso, mensagem):
+        self.config(cursor="")
+        self.btn_gerar_pdf.config(state="normal", text="GERAR PDF")
+
+        if sucesso:
+            if messagebox.askyesno("Sucesso", f"PDF gerado com sucesso em:\n{mensagem}\n\nDeseja abrir o ficheiro?"):
+                self._abrir_ficheiro(mensagem)
+            self.count_gerador += 1
+            self._salvar_contador()
+            self.entry_orc_num.delete(0, tk.END)
+            self.entry_orc_num.insert(0, self._gera_numero_orcamento())
+        else:
+            messagebox.showerror("Erro na Geração do PDF", f"Ocorreu um erro:\n{mensagem}")
 
     def _abrir_ficheiro(self, filepath):
         try:
@@ -390,11 +403,12 @@ class AppGUI(tk.Tk):
         except Exception:
             pass
 
+        tk.Label(header_frame, text="Elegância e Estilo na Sua Obra", font=("Segoe UI", 10, "italic"), bg=self.accent, fg='white').pack(side=tk.RIGHT, padx=25, pady=20)
+
         title_container = tk.Frame(header_frame, bg=self.accent)
-        title_container.pack(side=tk.LEFT, expand=True, fill=tk.BOTH, padx=20)
+        title_container.place(relx=0.5, rely=0.5, anchor=tk.CENTER)
         tk.Label(title_container, text="GERADOR DE ORÇAMENTOS", font=("Segoe UI", 20, "bold"), bg=self.accent, fg='white').pack(anchor='center', pady=(15, 0))
         tk.Label(title_container, text="RECIFE GLASS", font=("Segoe UI", 16), bg=self.accent, fg='#E0E7FF').pack(anchor='center')
-        tk.Label(header_frame, text="Elegância e Estilo na Sua Obra", font=("Segoe UI", 10, "italic"), bg=self.accent, fg='white').pack(side=tk.RIGHT, padx=25, pady=20)
 
         frame_orcamento = ttk.LabelFrame(main_frame, text="📋 Dados do Documento", style='Card.TLabelframe')
         frame_orcamento.pack(fill=tk.X, pady=10)
@@ -546,7 +560,7 @@ class AppGUI(tk.Tk):
         frame_rodape = ttk.LabelFrame(main_frame, text="📝 Informações Finais", style='Card.TLabelframe')
         frame_rodape.pack(fill=tk.X, pady=10)
         inner_rodape = ttk.Frame(frame_rodape, style='Card.TFrame')
-        inner_rodape.pack(fill=tk.X, padx=20, pady=20)
+        inner_rodape.pack(anchor='center', padx=20, pady=20)
 
         ttk.Label(inner_rodape, text="Observação:", style='Card.TLabel').grid(row=0, column=0, padx=10, pady=10, sticky=tk.W)
         self.entry_obs = ttk.Entry(inner_rodape, width=90, style='Modern.TEntry')
@@ -560,5 +574,16 @@ class AppGUI(tk.Tk):
         self.label_total.pack(side=tk.RIGHT, padx=30, pady=15)
         self._atualizar_label_total()
 
-        btn_gerar_pdf = tk.Button(main_frame, text="GERAR PDF", command=self._gerar_pdf, bg='#F97316', fg='white', font=("Segoe UI", 16, "bold"), relief='flat', cursor='hand2', pady=15, width=30)
-        btn_gerar_pdf.pack(pady=30)
+        self.btn_gerar_pdf = tk.Button(main_frame, text="GERAR PDF", command=self._gerar_pdf, bg='#F97316', fg='white', font=("Segoe UI", 16, "bold"), relief='flat', cursor='hand2', pady=15, width=30)
+        self.btn_gerar_pdf.pack(pady=30)
+
+        # Configura rolagem para todos os widgets
+        self._bind_mousewheel_recursive(self.scrollable_frame)
+
+    def _bind_mousewheel_recursive(self, widget):
+        # Não aplica em combobox e treeview para não conflitar com a rolagem interna deles
+        if widget.winfo_class() not in ('TCombobox', 'Treeview'):
+            widget.bind("<MouseWheel>", self._on_mousewheel, add='+')
+
+        for child in widget.winfo_children():
+            self._bind_mousewheel_recursive(child)
